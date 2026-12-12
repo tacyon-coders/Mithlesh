@@ -87,7 +87,7 @@ $("go").onclick=()=>{
 };
 $("saveP").onclick=()=>{
   const p=profile();["name","biz","address"].forEach(k=>p[k]=$(k).value.trim());
-  try{localStorage.setItem("adminProfile",JSON.stringify(p));$("pMsg").textContent="Profile saved."}catch(e){$("pMsg").textContent="Could not save the profile."}
+  try{localStorage.setItem("adminProfile",JSON.stringify(p));tab(false);$("msg").textContent="Profile saved."}catch(e){$("pMsg").textContent="Could not save the profile."}
 };
 $("out").onclick=()=>{try{sessionStorage.removeItem("admin")}catch(e){}show(false)};
 function tab(h){
