@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water Can Admin</title>
+<style>
+:root{--bg:#eef6f8;--card:#fff;--ink:#0d2b36;--mute:#587481;--line:#cfe2e8;--blue:#0872a6;--ok:#1c7c4d;--no:#b3362c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1b22;--card:#122a34;--ink:#e6f4f8;--mute:#93b1bd;--line:#24444f;--blue:#1b8fc4;--ok:#4cc38a;--no:#f0857a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0b1b22;--card:#122a34;--ink:#e6f4f8;--mute:#93b1bd;--line:#24444f;--blue:#1b8fc4;--ok:#4cc38a;--no:#f0857a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.1rem;margin:24px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+label{display:block;margin-bottom:10px;color:var(--mute);font-size:.9rem}
+input{width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+button,.pick{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:var(--blue);color:#fff;font:600 1rem system-ui;text-align:center;cursor:pointer}
+.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;margin-bottom:10px}.row>*{flex:1;margin:0}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}.pick:focus-within{outline:3px solid var(--ink)}
+img{max-width:100%;border-radius:8px;display:block;margin:8px 0}
+video{width:100%;border-radius:8px;margin-bottom:8px}[hidden]{display:none!important}
+small{color:var(--mute);display:block}a{color:var(--blue)}
+</style>
+</head>
+<body>
+<main>
+<h1>💧 Admin</h1>
+<small>Demo: shows deliveries saved in this browser only.</small>
+<h2 id="total"></h2>
+<div id="list"></div>
+<small id="msg" role="status"></small>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const read=()=>{try{return JSON.parse(localStorage.getItem("deliveries"))||[]}catch(e){return []}};
+function el(tag,text,parent){const n=document.createElement(tag);if(text)n.textContent=text;parent.appendChild(n);return n}
+function render(){
+  const items=read().sort((a,b)=>b.time-a.time),list=$("list");list.textContent="";
+  $("total").textContent=items.length?"Approved cans: "+items.filter(d=>d.status==="Approved").reduce((s,d)=>s+d.given,0):"No deliveries yet";
+  items.forEach(d=>{
+    const c=el("div","",list);c.className="card";
+    el("strong",d.place,c);
+    el("small",d.vendor+" ("+d.phone+"), "+new Date(d.time).toLocaleString("en-IN"),c);
+    if(d.address)el("small","Vendor address: "+d.address,c);
+    el("div","Delivered: "+d.given+", empties collected: "+d.back,c);
+    el("strong",d.status,c);
+    if(String(d.photo).startsWith("data:image/jpeg")){const i=el("img","",c);i.src=d.photo;i.alt="Delivery proof"}
+    if(d.geo){const a=el("a","View on map",c);a.href="https://www.google.com/maps?q="+Number(d.geo.lat)+","+Number(d.geo.lng);a.target="_blank";a.rel="noopener"}
+    const r=el("div","",c);r.className="row";
+    [["Approve","Approved"],["Reject","Rejected"]].forEach(([label,status])=>{
+      const b=el("button",label,r);if(status==="Rejected")b.className="alt";
+      b.onclick=()=>{
+        const all=read(),x=all.find(y=>y.id===d.id);if(x)x.status=status;
+        try{localStorage.setItem("deliveries",JSON.stringify(all));render()}catch(e){$("msg").textContent="Could not save the status."}
+      };
+    });
+  });
+}
+addEventListener("storage",render);
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water Can Vendor</title>
+<meta name="claude:search" content="A 20L water can delivery tracker. A vendor logs in with a phone number and demo OTP, keeps a profile, and records location, can count and a live camera photo. An admin approves or rejects each entry.">
+<style>
+:root{--bg:#eef6f8;--card:#fff;--ink:#0d2b36;--mute:#587481;--line:#cfe2e8;--blue:#0872a6;--ok:#1c7c4d;--no:#b3362c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1b22;--card:#122a34;--ink:#e6f4f8;--mute:#93b1bd;--line:#24444f;--blue:#1b8fc4;--ok:#4cc38a;--no:#f0857a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0b1b22;--card:#122a34;--ink:#e6f4f8;--mute:#93b1bd;--line:#24444f;--blue:#1b8fc4;--ok:#4cc38a;--no:#f0857a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.1rem;margin:24px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+label{display:block;margin-bottom:10px;color:var(--mute);font-size:.9rem}
+input{width:100%;margin-top:4px;padding:11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+button,.pick{display:block;width:100%;padding:12px;border:0;border-radius:8px;background:var(--blue);color:#fff;font:600 1rem system-ui;text-align:center;cursor:pointer}
+.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;margin-bottom:10px}.row>*{flex:1;margin:0}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}.pick:focus-within{outline:3px solid var(--ink)}
+img{max-width:100%;border-radius:8px;display:block;margin:8px 0}
+video{width:100%;border-radius:8px;margin-bottom:8px}[hidden]{display:none!important}
+small{color:var(--mute);display:block}a{color:var(--blue)}
+</style>
+</head>
+<body>
+<main>
+<div style="display:flex;gap:12px;align-items:center"><button id="tabP" class="alt" style="width:auto" hidden>👤 Profile</button><h1>💧 Vendor</h1></div>
+<small id="mode">Connecting…</small>
+<section id="login" class="card">
+<h2 style="margin-top:0">Vendor login</h2>
+<label>Mobile number<input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number"></label>
+<button id="send" disabled>Send OTP</button>
+<div id="otpBox" hidden>
+<p><small id="demo"></small></p>
+<label>Enter OTP<input id="otp" inputmode="numeric" maxlength="6"></label>
+<button id="verify">Verify and log in</button>
+</div>
+<small id="loginMsg" role="status"></small>
+</section>
+<div id="app" hidden>
+<section id="profile" class="card" hidden>
+<label>Full name<input id="name"></label>
+<label>Business name<input id="biz"></label>
+<label>Vehicle number<input id="vehicle"></label>
+<label>Service area<input id="area"></label>
+<label>Address<input id="address"></label>
+<small id="who"></small>
+<div class="row" style="margin-top:10px"><button id="saveP">Save profile</button><button id="logout" class="alt">Log out</button></div>
+<small id="pMsg" role="status"></small>
+</section>
+<section id="deliv">
+<div class="card">
+<label>Delivery location / customer<input id="place" placeholder="e.g. Sharma Store, Sector 12"></label>
+<div class="row"><button id="useAddr" class="alt">🏠 Profile address</button><button id="useLoc" class="alt">📍 Current location</button></div>
+<div class="row">
+<label>Cans delivered<input id="given" type="number" min="0" value="1"></label>
+<label>Empty cans collected<input id="back" type="number" min="0" value="0"></label>
+</div>
+<button id="open">📷 Open live camera</button>
+<div id="camBox" hidden>
+<video id="video" autoplay playsinline muted></video>
+<div class="row"><button id="shot" disabled>Capture</button><button id="cancel" class="alt">Cancel</button></div>
+</div>
+<label id="native" class="pick" hidden>📷 Take photo with phone camera<input id="cam" type="file" accept="image/*" capture="environment"></label>
+<img id="preview" alt="Delivery proof preview" hidden>
+<button id="loc" class="alt" style="margin:10px 0">📍 Use my current location</button>
+<small id="gps" role="status"></small>
+<a id="gmap" target="_blank" rel="noopener" hidden>Check this spot on Google Maps</a>
+<button id="save" style="margin-top:8px">Submit delivery</button>
+<small id="msg" role="status"></small>
+</div>
+<h2>Delivery history</h2>
+<small id="total"></small>
+<div id="list"></div>
+</section>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let db=null,admin=false,photo="",geo=null,items=[],uid=null,profile={},otp="",otpPhone="",expires=0,tries=0,stream=null,camRun=0;
+const local={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+function setGeo(lat,lng){
+  geo={lat:+lat.toFixed(5),lng:+lng.toFixed(5)};
+  $("gps").textContent="📍 "+geo.lat+", "+geo.lng;
+  $("gmap").href="https://www.google.com/maps?q="+geo.lat+","+geo.lng;$("gmap").hidden=false;
+  if(!$("place").value)$("place").value="Current location ("+geo.lat+", "+geo.lng+")";
+}
+function locate(){
+  geo=null;$("gmap").hidden=true;$("gps").textContent="Getting GPS location…";
+  const fail=()=>$("gps").textContent="Location not available. Turn on GPS, allow location and tap the location button again.";
+  if(!navigator.geolocation)return fail();
+  navigator.geolocation.getCurrentPosition(p=>{
+    setGeo(p.coords.latitude,p.coords.longitude);
+  },e=>{
+    if(e.code===1)return fail();
+    navigator.geolocation.getCurrentPosition(p=>{setGeo(p.coords.latitude,p.coords.longitude)},fail,{enableHighAccuracy:false,timeout:15000,maximumAge:0});
+  },{enableHighAccuracy:true,timeout:10000});
+}
+
+function stopCam(){camRun++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$("video").srcObject=null;$("camBox").hidden=true;$("open").hidden=false;$("shot").disabled=true}
+$("open").onclick=async()=>{
+  stopCam();const run=camRun;photo="";$("preview").hidden=true;$("open").hidden=true;$("msg").textContent="Starting camera…";
+  try{
+    const m=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+    if(run!==camRun){m.getTracks().forEach(t=>t.stop());return}
+    stream=m;$("video").onloadedmetadata=()=>$("shot").disabled=false;$("video").srcObject=m;$("camBox").hidden=false;$("msg").textContent="";
+  }catch(e){if(run!==camRun)return;stopCam();$("native").hidden=false;$("msg").textContent="In-app camera is blocked here. Use the phone camera button instead."}
+};
+$("cancel").onclick=stopCam;
+function snap(v,w,ht){
+  const k=Math.min(1,720/Math.max(w,ht)),c=document.createElement("canvas");
+  c.width=w*k;c.height=ht*k;
+  const x=c.getContext("2d");x.drawImage(v,0,0,c.width,c.height);
+  const h=Math.max(18,c.width/24);
+  x.fillStyle="rgba(0,0,0,.6)";x.fillRect(0,c.height-h*1.6,c.width,h*1.6);
+  x.fillStyle="#fff";x.font=h*.8+"px sans-serif";x.fillText(new Date().toLocaleString("en-IN"),8,c.height-h*.5);
+  let q=.65;do{photo=c.toDataURL("image/jpeg",q);q-=.1}while(photo.length>150000&&q>.2);
+  $("preview").src=photo;$("preview").hidden=false;stopCam();locate();
+}
+$("shot").onclick=()=>snap($("video"),$("video").videoWidth,$("video").videoHeight);
+$("cam").onchange=e=>{
+  const f=e.target.files[0];e.target.value="";
+  if(!f)return;
+  if(Date.now()-f.lastModified>120000){$("msg").textContent="Please take a new photo. Older pictures are not accepted.";return}
+  const i=new Image(),u=URL.createObjectURL(f);
+  i.onload=()=>{snap(i,i.width,i.height);$("msg").textContent="";URL.revokeObjectURL(u)};
+  i.onerror=()=>$("msg").textContent="Could not read the photo. Please take it again.";
+  i.src=u;
+};
+$("loc").onclick=locate;
+
+function tab(p){stopCam();$("profile").hidden=!p;$("deliv").hidden=p;$("tabP").textContent=p?"← Back":"👤 Profile"}
+$("tabP").onclick=()=>tab($("profile").hidden);
+$("useAddr").onclick=()=>{if(profile.address)$("place").value=profile.address;else $("msg").textContent="Add your address in Profile first."};
+$("useLoc").onclick=()=>{$("place").value="";locate()};
+addEventListener("storage",()=>{if(!db){items=local.get("deliveries")||[];render()}});
+function enter(){
+  $("login").hidden=true;$("app").hidden=false;$("tabP").hidden=false;
+  ["name","biz","vehicle","area","address"].forEach(k=>$(k).value=profile[k]||"");
+  $("who").textContent="Logged in: +91 "+profile.phone;
+  tab(!profile.name);render();
+}
+$("send").onclick=()=>{
+  const p=$("phone").value.trim();
+  if(!/^[6-9][0-9]{9}$/.test(p)){$("loginMsg").textContent="Enter a valid 10-digit mobile number.";return}
+  otp=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);otpPhone=p;expires=Date.now()+120000;tries=0;
+  $("demo").textContent="Demo mode, no SMS is sent. Your OTP is "+otp+" (valid for 2 minutes).";
+  $("otpBox").hidden=false;$("loginMsg").textContent="";
+};
+$("verify").onclick=()=>{
+  if(!otp||Date.now()>expires||tries>=5){$("loginMsg").textContent="OTP expired. Send a new one.";return}
+  if($("otp").value.trim()!==otp){tries++;$("loginMsg").textContent="Incorrect OTP. Try again.";return}
+  otp="";
+  if(profile.phone!==otpPhone)profile={phone:otpPhone};
+  local.set("session",{profile,on:true});
+  $("otpBox").hidden=true;$("otp").value="";enter();
+};
+$("saveP").onclick=async()=>{
+  if(!$("name").value.trim()){$("pMsg").textContent="Full name is required.";return}
+  ["name","biz","vehicle","area","address"].forEach(k=>profile[k]=$(k).value.trim());
+  local.set("session",{profile,on:true});
+  try{if(db&&uid)await db.doc("data/users/"+uid+"/profile").set(profile);$("pMsg").textContent="Profile saved."}catch(e){$("pMsg").textContent="Saved on this device only. Check your access and try again."}
+};
+$("logout").onclick=()=>{stopCam();local.set("session",{profile,on:false});photo="";$("preview").hidden=true;$("app").hidden=true;$("tabP").hidden=true;$("login").hidden=false;$("pMsg").textContent=""};
+
+function el(tag,text,parent){const n=document.createElement(tag);if(text)n.textContent=text;parent.appendChild(n);return n}
+
+function render(){
+  const list=$("list");list.textContent="";
+  items.sort((a,b)=>b.time-a.time);
+  $("total").textContent=items.length?"Approved cans: "+items.filter(d=>d.status==="Approved").reduce((s,d)=>s+d.given,0):"No deliveries yet. Add your first one above.";
+  items.filter(d=>d.phone===profile.phone).forEach(d=>{
+    const c=el("div","",list);c.className="card";
+    el("strong",d.place,c);
+    el("small",d.vendor+(d.phone?" ("+d.phone+")":"")+", "+new Date(d.time).toLocaleString("en-IN"),c);
+    el("div","Delivered: "+d.given+", empties collected: "+d.back,c);
+    const s=el("strong",d.status,c);
+    s.style.color=d.status==="Approved"?"var(--ok)":d.status==="Rejected"?"var(--no)":"var(--mute)";
+    if(String(d.photo).startsWith("data:image/jpeg")){const i=el("img","",c);i.src=d.photo;i.alt="Delivery proof"}
+    if(d.geo){const a=el("a","View on map",c);a.href="https://www.google.com/maps?q="+Number(d.geo.lat)+","+Number(d.geo.lng);a.target="_blank";a.rel="noopener"}
+    else el("small","No GPS",c);
+    if(admin){
+      const r=el("div","",c);r.className="row";
+      ["Approved","Rejected"].forEach(v=>{
+        const b=el("button",v==="Approved"?"Approve":"Reject",r);
+        if(v==="Rejected")b.className="alt";
+        b.onclick=async()=>{
+          b.disabled=true;
+          try{
+            if(db)await db.doc("deliveries/"+d.id).update({status:v});
+            else{d.status=v;local.set("deliveries",items);render()}
+          }catch(e){$("msg").textContent="Could not save the status."}
+          b.disabled=false;
+        };
+      });
+    }
+  });
+}
+
+$("save").onclick=async()=>{
+  const d={address:profile.address||"",vendor:profile.name||"",phone:profile.phone,place:$("place").value.trim(),given:Math.max(0,parseInt($("given").value)||0),back:Math.max(0,parseInt($("back").value)||0),photo,geo,time:Date.now(),status:"Pending"};
+  if(!d.vendor){$("msg").textContent="Save your name in Profile first.";return}
+  if(!d.place||!photo||!geo){$("msg").textContent="Delivery location, live photo and live GPS location are required.";return}
+  const id="d"+d.time+Math.random().toString(36).slice(2,6);
+  $("save").disabled=true;
+  try{
+    if(db)await db.doc("deliveries/"+id).set(d);
+    else{items=local.get("deliveries")||[];items.push({id,...d});localStorage.setItem("deliveries",JSON.stringify(items));render()}
+    photo="";geo=null;$("preview").hidden=true;$("place").value="";$("gps").textContent="";$("gmap").hidden=true;
+    $("msg").textContent="Delivery submitted.";
+  }catch(e){$("msg").textContent="Not saved. Check your internet or access and submit again."}
+  $("save").disabled=false;
+};
+
+(async()=>{
+  const use=async n=>{try{return window.claude?await window.claude.use(n):null}catch(e){return null}};
+  db=await use("db");
+  const user=await use("user");
+  try{admin=false}catch(e){}
+  const saved=local.get("session");
+  if(saved)profile=saved.profile||{};
+  if(db){try{uid=await user.id();const r=await db.doc("data/users/"+uid+"/profile").get();if(r.exists&&(!profile.phone||r.data().phone===profile.phone))profile={...r.data()}}catch(e){}}
+  $("mode").textContent=db?("Vendor app"):"Demo mode: deliveries are saved on this device only.";
+  if(saved&&saved.on&&profile.phone)enter();
+  $("send").disabled=false;
+  if(db)db.collection("deliveries").onSnapshot(s=>{items=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>$("total").textContent="Could not load the list. Reopen the page.");
+  else{items=local.get("deliveries")||[];render()}
+})();
+</script>
+</body>
+</html>
