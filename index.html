@@ -164,7 +164,7 @@ $("saveP").onclick=async()=>{
   if(!$("name").value.trim()){$("pMsg").textContent="Full name is required.";return}
   ["name","biz","vehicle","area","address"].forEach(k=>profile[k]=$(k).value.trim());
   local.set("session",{profile,on:true});
-  try{if(db&&uid)await db.doc("data/users/"+uid+"/profile").set(profile);$("pMsg").textContent="Profile saved."}catch(e){$("pMsg").textContent="Saved on this device only. Check your access and try again."}
+  try{if(db&&uid)await db.doc("data/users/"+uid+"/profile").set(profile);tab(false);$("msg").textContent="Profile saved."}catch(e){$("pMsg").textContent="Saved on this device only. Check your access and try again."}
 };
 $("logout").onclick=()=>{stopCam();local.set("session",{profile,on:false});photo="";$("preview").hidden=true;$("app").hidden=true;$("tabP").hidden=true;$("login").hidden=false;$("pMsg").textContent=""};
 
