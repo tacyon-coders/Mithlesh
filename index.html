@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0872a6">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Water Can Vendor</title>
 <meta name="claude:search" content="A 20L water can delivery tracker. A vendor logs in with a phone number and demo OTP, keeps a profile, and records location, can count and a live camera photo. An admin approves or rejects each entry.">
 <style>
@@ -248,6 +251,7 @@ $("save").onclick=async()=>{
   if(db)db.collection("deliveries").onSnapshot(s=>{items=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>$("total").textContent="Could not load the list. Reopen the page.");
   else{items=local.get("deliveries")||[];render()}
 })();
+if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
 </html>

@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="admin-manifest.json">
+<meta name="theme-color" content="#0872a6">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Water Can Admin</title>
 <style>
 :root{--bg:#eef6f8;--card:#fff;--ink:#0d2b36;--mute:#587481;--line:#cfe2e8;--blue:#0872a6;--ok:#1c7c4d;--no:#b3362c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -145,6 +148,7 @@ function render(){
 addEventListener("storage",render);
 const sess=get(sessionStorage,"admin");
 show(!!sess&&(sess===profile().phone||(sess.includes("@")&&typeof ADMIN_EMAIL!=="undefined"&&sess.toLowerCase()===ADMIN_EMAIL.trim().toLowerCase())));
+if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 </script>
 </body>
 </html>
