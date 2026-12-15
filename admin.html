@@ -37,6 +37,7 @@ input{margin-bottom:8px}[hidden]{display:none!important}
 <div id="otpBox" hidden><p><small id="demo"></small></p>
 <label>Enter OTP<input id="otp" inputmode="numeric" maxlength="6"></label>
 <button id="go">Verify and log in</button></div>
+<button id="gbtn" class="alt" style="margin-top:8px">Sign in with Gmail</button>
 <small id="loginMsg" role="status"></small>
 </section>
 <div id="app" hidden>
@@ -57,7 +58,19 @@ input{margin-bottom:8px}[hidden]{display:none!important}
 <button id="out" class="alt" style="margin-top:16px">Log out</button>
 </div>
 </main>
+<script src="config.js"></script>
 <script>
+const cfg=typeof FIREBASE_CONFIG!=="undefined"?FIREBASE_CONFIG:null;
+let gReady=false;
+const loadJs=src=>new Promise((ok,no)=>{const n=document.createElement("script");n.src=src;n.onload=ok;n.onerror=no;document.head.appendChild(n)});
+if(cfg)(async()=>{try{const base="https://www.gstatic.com/firebasejs/10.12.2/";await loadJs(base+"firebase-app-compat.js");await loadJs(base+"firebase-auth-compat.js");firebase.initializeApp(cfg);gReady=true}catch(e){}})();
+async function gmail(){
+  if(!cfg)throw new Error("Gmail login is not set up yet. Add your Firebase details in config.js.");
+  if(!gReady)throw new Error("Gmail login is still loading. Try again in a moment.");
+  const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+  try{return (await firebase.auth().signInWithPopup(p)).user}catch(e){throw new Error("Gmail sign-in failed ("+(e.code||"unknown")+").")}
+}
+
 const $=id=>document.getElementById(id);
 const read=()=>{try{return JSON.parse(localStorage.getItem("deliveries"))||[]}catch(e){return []}};
 function el(tag,text,parent){const n=document.createElement(tag);if(text)n.textContent=text;parent.appendChild(n);return n}
@@ -68,7 +81,7 @@ const profile=()=>{try{return JSON.parse(localStorage.getItem("adminProfile"))||
 function show(on){
   logged=on;$("login").hidden=on;$("app").hidden=!on;$("otpBox").hidden=true;$("otp").value=$("loginMsg").textContent="";otp="";
   if(!on){$("list").textContent="";return}
-  const p=profile();["name","biz","address"].forEach(k=>$(k).value=p[k]||"");$("who").textContent="Admin phone: +91 "+p.phone;
+  const p=profile();["name","biz","address"].forEach(k=>$(k).value=p[k]||"");const who=get(sessionStorage,"admin")||"";$("who").textContent="Logged in: "+(who.includes("@")?who:"+91 "+who);
   tab(false);
 }
 $("send").onclick=()=>{
@@ -84,6 +97,14 @@ $("go").onclick=()=>{
   if($("otp").value.trim()!==otp){tries++;return say("Incorrect OTP.")}
   try{localStorage.setItem("adminProfile",JSON.stringify({...profile(),phone:otpPhone}));sessionStorage.setItem("admin",otpPhone)}catch(e){return say("Could not log in. Allow browser storage.")}
   show(true);
+};
+$("gbtn").onclick=async()=>{
+  const say=t=>$("loginMsg").textContent=t;
+  try{
+    const u=await gmail();
+    if(typeof ADMIN_EMAIL==="undefined"||u.email.toLowerCase()!==ADMIN_EMAIL.trim().toLowerCase())return say("This Gmail is not the admin account.");
+    sessionStorage.setItem("admin",u.email);show(true);
+  }catch(e){say(e.message)}
 };
 $("saveP").onclick=()=>{
   const p=profile();["name","biz","address"].forEach(k=>p[k]=$(k).value.trim());
@@ -122,7 +143,8 @@ function render(){
   });
 }
 addEventListener("storage",render);
-show(!!profile().phone&&get(sessionStorage,"admin")===profile().phone);
+const sess=get(sessionStorage,"admin");
+show(!!sess&&(sess===profile().phone||(sess.includes("@")&&typeof ADMIN_EMAIL!=="undefined"&&sess.toLowerCase()===ADMIN_EMAIL.trim().toLowerCase())));
 </script>
 </body>
 </html>
