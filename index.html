@@ -39,6 +39,7 @@ small{color:var(--mute);display:block}a{color:var(--blue)}
 <label>Enter OTP<input id="otp" inputmode="numeric" maxlength="6"></label>
 <button id="verify">Verify and log in</button>
 </div>
+<button id="gbtn" class="alt" style="margin-top:8px">Sign in with Gmail</button>
 <small id="loginMsg" role="status"></small>
 </section>
 <div id="app" hidden>
@@ -79,7 +80,19 @@ small{color:var(--mute);display:block}a{color:var(--blue)}
 </section>
 </div>
 </main>
+<script src="config.js"></script>
 <script>
+const cfg=typeof FIREBASE_CONFIG!=="undefined"?FIREBASE_CONFIG:null;
+let gReady=false;
+const loadJs=src=>new Promise((ok,no)=>{const n=document.createElement("script");n.src=src;n.onload=ok;n.onerror=no;document.head.appendChild(n)});
+if(cfg)(async()=>{try{const base="https://www.gstatic.com/firebasejs/10.12.2/";await loadJs(base+"firebase-app-compat.js");await loadJs(base+"firebase-auth-compat.js");firebase.initializeApp(cfg);gReady=true}catch(e){}})();
+async function gmail(){
+  if(!cfg)throw new Error("Gmail login is not set up yet. Add your Firebase details in config.js.");
+  if(!gReady)throw new Error("Gmail login is still loading. Try again in a moment.");
+  const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:"select_account"});
+  try{return (await firebase.auth().signInWithPopup(p)).user}catch(e){throw new Error("Gmail sign-in failed ("+(e.code||"unknown")+").")}
+}
+
 const $=id=>document.getElementById(id);
 let db=null,admin=false,photo="",geo=null,items=[],uid=null,profile={},otp="",otpPhone="",expires=0,tries=0,stream=null,camRun=0;
 const local={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -142,7 +155,7 @@ addEventListener("storage",()=>{if(!db){items=local.get("deliveries")||[];render
 function enter(){
   $("login").hidden=true;$("app").hidden=false;$("tabP").hidden=false;
   ["name","biz","vehicle","area","address"].forEach(k=>$(k).value=profile[k]||"");
-  $("who").textContent="Logged in: +91 "+profile.phone;
+  $("who").textContent="Logged in: "+(String(profile.phone).includes("@")?"":"+91 ")+profile.phone;
   tab(!profile.name);render();
 }
 $("send").onclick=()=>{
@@ -159,6 +172,10 @@ $("verify").onclick=()=>{
   if(profile.phone!==otpPhone)profile={phone:otpPhone};
   local.set("session",{profile,on:true});
   $("otpBox").hidden=true;$("otp").value="";enter();
+};
+$("gbtn").onclick=async()=>{
+  try{const u=await gmail();if(profile.phone!==u.email)profile={phone:u.email,name:u.displayName||""};local.set("session",{profile,on:true});$("loginMsg").textContent="";enter()}
+  catch(e){$("loginMsg").textContent=e.message}
 };
 $("saveP").onclick=async()=>{
   if(!$("name").value.trim()){$("pMsg").textContent="Full name is required.";return}
