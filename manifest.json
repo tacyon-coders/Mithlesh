@@ -1,6 +1,6 @@
 {
- "name": "Water Can Vendor",
- "short_name": "Vendor",
+ "name": "Water Can Delivery",
+ "short_name": "Water Delivery",
  "id": "./?app=vendor",
  "start_url": "./",
  "scope": "./",

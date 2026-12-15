@@ -6,7 +6,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0872a6">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Water Can Vendor</title>
+<title>Water Can Delivery</title>
 <meta name="claude:search" content="A 20L water can delivery tracker. A vendor logs in with a phone number and demo OTP, keeps a profile, and records location, can count and a live camera photo. An admin approves or rejects each entry.">
 <style>
 :root{--bg:#eef6f8;--card:#fff;--ink:#0d2b36;--mute:#587481;--line:#cfe2e8;--blue:#0872a6;--ok:#1c7c4d;--no:#b3362c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -31,10 +31,11 @@ small{color:var(--mute);display:block}a{color:var(--blue)}
 </head>
 <body>
 <main>
-<div style="display:flex;gap:12px;align-items:center"><button id="tabP" class="alt" style="width:auto" hidden>👤 Profile</button><h1>💧 Vendor</h1></div>
+<div style="display:flex;gap:12px;align-items:center"><button id="tabP" class="alt" style="width:auto" hidden>👤 Profile</button><h1>💧 Water Can Delivery</h1></div>
 <small id="mode">Connecting…</small>
 <section id="login" class="card">
-<h2 style="margin-top:0">Vendor login</h2>
+<h2 style="margin-top:0">Log in</h2>
+<small>Vendors: use your mobile number or Gmail. Admin: use Sign in with Gmail.</small>
 <label>Mobile number<input id="phone" type="tel" inputmode="numeric" maxlength="10" placeholder="10-digit number"></label>
 <button id="send" disabled>Send OTP</button>
 <div id="otpBox" hidden>
@@ -81,6 +82,19 @@ small{color:var(--mute);display:block}a{color:var(--blue)}
 <small id="total"></small>
 <div id="list"></div>
 </section>
+</div>
+<div id="admin" hidden>
+<div class="row" style="margin-top:12px"><button id="aA">Approvals</button><button id="aH" class="alt">History</button><button id="aP" class="alt">Profile</button></div>
+<section id="aprofile" class="card" hidden>
+<label>Name<input id="aname"></label>
+<label>Business name<input id="abiz"></label>
+<label>Address<input id="aaddr"></label>
+<small id="awho"></small>
+<button id="aSave">Save profile</button>
+</section>
+<div id="adata"><h2 id="atotal"></h2><div id="alist"></div></div>
+<small id="amsg" role="status"></small>
+<button id="aOut" class="alt" style="margin-top:16px">Log out</button>
 </div>
 </main>
 <script src="config.js"></script>
@@ -176,8 +190,54 @@ $("verify").onclick=()=>{
   local.set("session",{profile,on:true});
   $("otpBox").hidden=true;$("otp").value="";enter();
 };
+
+const isAdmin=e=>typeof ADMIN_EMAIL!=="undefined"&&!!e&&String(e).trim().toLowerCase()===ADMIN_EMAIL.trim().toLowerCase();
+let aHist=false,aProf=local.get("adminProfile")||{};
+function enterAdmin(email){
+  $("login").hidden=true;$("app").hidden=true;$("tabP").hidden=true;$("admin").hidden=false;
+  aProf.email=email;$("aname").value=aProf.name||"";$("abiz").value=aProf.biz||"";$("aaddr").value=aProf.addr||"";
+  $("awho").textContent="Admin: "+email;aTab(false);
+}
+function aTab(h){
+  const p=h==="p";aHist=h===true;
+  $("aprofile").hidden=!p;$("adata").hidden=p;
+  $("aA").className=h===false?"":"alt";$("aH").className=aHist?"":"alt";$("aP").className=p?"":"alt";
+  $("amsg").textContent="";renderAdmin();
+}
+$("aA").onclick=()=>aTab(false);$("aH").onclick=()=>aTab(true);$("aP").onclick=()=>aTab("p");
+$("aSave").onclick=()=>{
+  aProf={...aProf,name:$("aname").value.trim(),biz:$("abiz").value.trim(),addr:$("aaddr").value.trim()};
+  local.set("adminProfile",aProf);aTab(false);$("amsg").textContent="Profile saved.";
+};
+$("aOut").onclick=()=>{local.set("session",{profile:{},on:false});$("admin").hidden=true;$("login").hidden=false;$("loginMsg").textContent=""};
+function renderAdmin(){
+  if($("admin").hidden)return;
+  const all=(local.get("deliveries")||[]).sort((a,b)=>b.time-a.time),items=all.filter(d=>(d.status!=="Pending")===aHist),list=$("alist");list.textContent="";
+  $("atotal").textContent=aHist?"Approved cans: "+items.filter(d=>d.status==="Approved").reduce((n,d)=>n+d.given,0):"Pending approvals: "+items.length;
+  items.forEach(d=>{
+    const c=el("div","",list);c.className="card";
+    el("strong",d.place,c);
+    el("small",d.vendor+" ("+d.phone+"), "+new Date(d.time).toLocaleString("en-IN"),c);
+    if(d.address)el("small","Vendor address: "+d.address,c);
+    el("div","Delivered: "+d.given+", empties collected: "+d.back,c);
+    el("strong",d.status,c);
+    if(String(d.photo).startsWith("data:image/jpeg")){const i=el("img","",c);i.src=d.photo;i.alt="Delivery proof"}
+    if(d.geo){const a=el("a","View on map",c);a.href="https://www.google.com/maps?q="+Number(d.geo.lat)+","+Number(d.geo.lng);a.target="_blank";a.rel="noopener"}
+    if(aHist)return;
+    const r=el("div","",c);r.className="row";
+    [["Approve","Approved"],["Reject","Rejected"]].forEach(([label,status])=>{
+      const b=el("button",label,r);if(status==="Rejected")b.className="alt";
+      b.onclick=()=>{
+        const cur=local.get("deliveries")||[],x=cur.find(y=>y.id===d.id);if(x)x.status=status;
+        try{localStorage.setItem("deliveries",JSON.stringify(cur));renderAdmin()}catch(e){$("amsg").textContent="Could not save the status."}
+      };
+    });
+  });
+}
+addEventListener("storage",renderAdmin);
 $("gbtn").onclick=async()=>{
-  try{const u=await gmail();if(profile.phone!==u.email)profile={phone:u.email,name:u.displayName||""};local.set("session",{profile,on:true});$("loginMsg").textContent="";enter()}
+  try{const u=await gmail();if(isAdmin(u.email)){local.set("session",{profile:{},on:true,admin:u.email});$("loginMsg").textContent="";enterAdmin(u.email);return}
+  if(profile.phone!==u.email)profile={phone:u.email,name:u.displayName||""};local.set("session",{profile,on:true});$("loginMsg").textContent="";enter()}
   catch(e){$("loginMsg").textContent=e.message}
 };
 $("saveP").onclick=async()=>{
@@ -246,7 +306,8 @@ $("save").onclick=async()=>{
   if(saved)profile=saved.profile||{};
   if(db){try{uid=await user.id();const r=await db.doc("data/users/"+uid+"/profile").get();if(r.exists&&(!profile.phone||r.data().phone===profile.phone))profile={...r.data()}}catch(e){}}
   $("mode").textContent=db?("Vendor app"):"Demo mode: deliveries are saved on this device only.";
-  if(saved&&saved.on&&profile.phone)enter();
+  if(saved&&saved.on&&saved.admin&&isAdmin(saved.admin))enterAdmin(saved.admin);
+  else if(saved&&saved.on&&profile.phone)enter();
   $("send").disabled=false;
   if(db)db.collection("deliveries").onSnapshot(s=>{items=s.docs.map(x=>({...x.data(),id:x.id}));render()},()=>$("total").textContent="Could not load the list. Reopen the page.");
   else{items=local.get("deliveries")||[];render()}
